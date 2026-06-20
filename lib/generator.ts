@@ -112,6 +112,21 @@ export function generate(
     const count = Math.min(product.num_accounts, config.size_guard.max_accounts - accounts.length);
     if (count <= 0) continue;
 
+    // Pre-compute which accounts get overdraft (deterministic, guarantees ≥1 when pct > 0)
+    const odPct = product.type === "CHK" ? (product.overdraft_allowed_pct ?? 0) : 0;
+    const odCount = odPct > 0 ? Math.max(1, Math.round(odPct * count)) : 0;
+    // Build a shuffled index array to pick which accounts get OD
+    const odIndices = new Set<number>();
+    if (odCount > 0) {
+      const indices = Array.from({ length: count }, (_, i) => i);
+      // Fisher-Yates shuffle with seeded PRNG
+      for (let j = indices.length - 1; j > 0; j--) {
+        const k = Math.floor(rng() * (j + 1));
+        [indices[j], indices[k]] = [indices[k], indices[j]];
+      }
+      for (let j = 0; j < odCount; j++) odIndices.add(indices[j]);
+    }
+
     for (let i = 0; i < count; i++) {
       if (accounts.length >= config.size_guard.max_accounts) break;
 
@@ -133,10 +148,7 @@ export function generate(
       const [minBal, maxBal] = product.balance_range;
       const openingBalance = cents(minBal + rng() * (maxBal - minBal));
 
-      const overdraftAllowed =
-        product.type === "CHK" &&
-        (product.overdraft_allowed_pct ?? 0) > 0 &&
-        rng() < (product.overdraft_allowed_pct ?? 0);
+      const overdraftAllowed = odIndices.has(i);
 
       const termMonths = product.type === "CD" ? product.term_months! : undefined;
       const maturityDate =

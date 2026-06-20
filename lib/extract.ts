@@ -209,7 +209,8 @@ function summarizeMaterialInferences(config: Config, assumptions: string[]): voi
 
 export function normalizeAndValidate(
   rawModelJson: string,
-  priorConfig?: Config
+  priorConfig?: Config,
+  originalDescription?: string
 ): ExtractionResult {
   const assumptions: string[] = [];
   const clarifications: string[] = [];
@@ -304,13 +305,23 @@ export function normalizeAndValidate(
     };
   }
 
-  // as_of_date: keep if valid past/present date; fall back to today otherwise
+  // as_of_date: honor ONLY if the user's original description contains a date signal
+  // (prevents Gemini's hallucinated "today" from producing stale data)
   const today = new Date().toISOString().slice(0, 10);
   const rawDate = typeof parsed.as_of_date === "string" ? parsed.as_of_date : "";
   const validDatePattern = /^\d{4}-\d{2}-\d{2}$/;
-  if (rawDate && validDatePattern.test(rawDate) && rawDate <= today) {
-    // Valid, non-future date — honor it
-    assumptions.push(`As-of date honored from your description: ${rawDate}.`);
+  const descHasDateSignal = originalDescription
+    ? /\b(20\d{2}|19\d{2}|january|february|march|april|may|june|july|august|september|october|november|december|year[- ]end|quarter[- ]end|as\s+of)\b/i.test(originalDescription)
+    : false;
+
+  if (
+    descHasDateSignal &&
+    rawDate &&
+    validDatePattern.test(rawDate) &&
+    rawDate <= today
+  ) {
+    // User explicitly mentioned a date and model returned a valid past date — honor it
+    assumptions.push(`As-of date set to ${rawDate} per your description.`);
   } else {
     parsed.as_of_date = today;
     assumptions.push(`Dataset "as of" date set to today, ${today}.`);

@@ -325,36 +325,54 @@ describe("extract: mix renormalization (FIX 2)", () => {
   });
 });
 
-// ── FIX B: as_of_date smart handling ────────────────────────────────────────
+// ── as_of_date: description-aware handling ──────────────────────────────────
 
-describe("extract: as_of_date handling (FIX B)", () => {
-  it("preserves a valid past as_of_date from the model", () => {
+describe("extract: as_of_date description-aware handling", () => {
+  it("no date in description + model returns past date → falls back to today", () => {
     const cfg = JSON.parse(VALID_CONFIG_JSON);
-    cfg.as_of_date = "2024-01-15"; // valid past date
-    const result = normalizeAndValidate(JSON.stringify(cfg));
-    expect(result.status).toBe("ready");
-    expect(result.config!.as_of_date).toBe("2024-01-15");
-    expect(result.assumptions.some((a) => a.includes("honored"))).toBe(true);
-  });
-
-  it("falls back to today for a future date", () => {
-    const cfg = JSON.parse(VALID_CONFIG_JSON);
-    cfg.as_of_date = "2099-12-31"; // future
-    const result = normalizeAndValidate(JSON.stringify(cfg));
+    cfg.as_of_date = "2023-10-27"; // model hallucinated "today"
+    const result = normalizeAndValidate(
+      JSON.stringify(cfg), undefined,
+      "a small CU, mostly share drafts and a few CDs"
+    );
     expect(result.status).toBe("ready");
     const today = new Date().toISOString().slice(0, 10);
     expect(result.config!.as_of_date).toBe(today);
     expect(result.assumptions.some((a) => a.includes("today"))).toBe(true);
   });
 
-  it("falls back to today for garbage date", () => {
+  it("description 'as of December 2024' + model returns matching date → honored", () => {
     const cfg = JSON.parse(VALID_CONFIG_JSON);
-    cfg.as_of_date = "not-a-date";
-    const result = normalizeAndValidate(JSON.stringify(cfg));
+    cfg.as_of_date = "2024-12-31";
+    const result = normalizeAndValidate(
+      JSON.stringify(cfg), undefined,
+      "Generate test data as of December 2024 for a bank with checking and savings"
+    );
+    expect(result.status).toBe("ready");
+    expect(result.config!.as_of_date).toBe("2024-12-31");
+    expect(result.assumptions.some((a) => a.includes("per your description"))).toBe(true);
+  });
+
+  it("future date → falls back to today regardless of description", () => {
+    const cfg = JSON.parse(VALID_CONFIG_JSON);
+    cfg.as_of_date = "2099-12-31";
+    const result = normalizeAndValidate(
+      JSON.stringify(cfg), undefined,
+      "data as of 2099"
+    );
     expect(result.status).toBe("ready");
     const today = new Date().toISOString().slice(0, 10);
     expect(result.config!.as_of_date).toBe(today);
     expect(result.assumptions.some((a) => a.includes("today"))).toBe(true);
+  });
+
+  it("no description passed → falls back to today", () => {
+    const cfg = JSON.parse(VALID_CONFIG_JSON);
+    cfg.as_of_date = "2023-06-15";
+    const result = normalizeAndValidate(JSON.stringify(cfg));
+    expect(result.status).toBe("ready");
+    const today = new Date().toISOString().slice(0, 10);
+    expect(result.config!.as_of_date).toBe(today);
   });
 });
 

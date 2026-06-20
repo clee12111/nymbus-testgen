@@ -240,3 +240,48 @@ describe("Size guard", () => {
     }
   });
 });
+
+// ── Deterministic overdraft guarantee ────────────────────────────────────────
+
+describe("Overdraft guarantee", () => {
+  it("20% overdraft on 5 CHK accounts → at least 1 OD account", () => {
+    // Use the minimal config: 5 CHK accounts, overdraft_allowed_pct: 0.4
+    // But test with a tighter scenario: 0.2 pct on 5 accounts
+    const testConfig = {
+      ...minimalConfig,
+      products_in_scope: [
+        {
+          type: "CHK" as const,
+          num_accounts: 5,
+          balance_range: [500, 5000] as [number, number],
+          min_balance: 0,
+          overdraft_allowed_pct: 0.2,
+        },
+      ],
+    };
+    // Test across multiple seeds to prove it's not luck
+    for (const seed of [1, 42, 99, 123, 777]) {
+      const { accounts } = generate(testConfig, seed);
+      const odAccounts = accounts.filter((a) => a.overdraft_allowed);
+      expect(odAccounts.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("0% overdraft → no OD accounts", () => {
+    const testConfig = {
+      ...minimalConfig,
+      products_in_scope: [
+        {
+          type: "CHK" as const,
+          num_accounts: 5,
+          balance_range: [500, 5000] as [number, number],
+          min_balance: 0,
+          overdraft_allowed_pct: 0,
+        },
+      ],
+    };
+    const { accounts } = generate(testConfig, 42);
+    const odAccounts = accounts.filter((a) => a.overdraft_allowed);
+    expect(odAccounts.length).toBe(0);
+  });
+});

@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const result = normalizeAndValidate(rawJson, validPriorConfig);
+  const result = normalizeAndValidate(rawJson, validPriorConfig, description.trim());
 
   return NextResponse.json({
     status: result.status,

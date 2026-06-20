@@ -25,7 +25,7 @@ Your ONLY job: read the user's plain-English description of an institution and p
 \`\`\`json
 {
   "institution": { "name": "string", "type": "bank | credit_union" },
-  "as_of_date": "YYYY-MM-DD",
+  "as_of_date": "YYYY-MM-DD",  // INCLUDE ONLY if the user explicitly states a date or period-end (e.g. "as of March 2025", "through year-end 2024"). If no date is mentioned, OMIT this field entirely — the system will default to today.
   "history_months": 1-60,
   "products_in_scope": [
     {
